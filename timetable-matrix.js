@@ -59,23 +59,61 @@ function pagingInfo(payload){
  return {totalPages,currentPage,totalCount,incomplete};
 }
 async function fetchSnapshot(date,{force=false}={}){
- if(!force){
-  const found=await getSaved(date);
-  if(found)return {...found,fromCache:true};
- }
- const query='?date='+encodeURIComponent(date)+'&stations=8607%2C7112%2C7534';
- const response=await fetch(API+'/schedules'+query,{cache:'no-store'});
- if(!response.ok)throw Error('HTTP '+response.status);
- const payload=await response.json();
- if(!Array.isArray(payload?.routes))throw Error('API PLK nie zwróciło listy tras');
- if(!window.PGAuto?.generate)throw Error('Generator tras nie został załadowany');
- const calculated=window.PGAuto.generate(payload,date);
- const page=pagingInfo(payload);
- const record={date,created:stamp(),matrix:calculated.matrix,anchors:calculated.trainAnchors,
+ const previous=await getSaved(date);
+ const age=previous?.created?Date.now()-Date.parse(previous.created):Infinity;
+ // Recheck stored future timetables every 12 h: PLK may issue a correction
+ // before 13 December or a later engineering/holiday adjustment.
+ if(!force&&previous&&age>=0&&age<12*3600*1000)return {...previous,fromCache:true};
+ try{
+  const path='?date='+encodeURIComponent(date)+'&stations=8607%2C7112%2C7534&pageSize=10000';
+  const fetchPage=async(page)=>{
+   const response=await fetch(API+'/schedules'+path+(page?'&page='+page:''),{cache:'no-store'});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const payload=await response.json();
+   if(!Array.isArray(payload?.routes))throw Error('API PLK nie zwróciło listy tras');
+   return payload;
+  };
+  const payload=await fetchPage(1);
+  const pagination=pagingInfo(payload);
+  let pageComplete=!pagination.incomplete;
+  const seen=new Set(payload.routes.map(r=>String(r.scheduleId??'')+'|'+String(r.orderId??'')+'|'+
+     String(r.nationalNumber??r.trainNumber??'')));
+  if(pagination.incomplete){
+   // Try additional pages if the Worker forwards pagination arguments.
+   // Detect a Worker returning page 1 repeatedly and flag incompleteness.
+   const last=Math.min(Math.max(pagination.totalPages||2,2),8);
+   for(let p=2;p<=last;p++){
+    let next;
+    try{next=await fetchPage(p)}catch(e){break}
+    const meta=pagingInfo(next);
+    let extra=0;
+    for(const route of next.routes){
+     const key=String(route.scheduleId??'')+'|'+String(route.orderId??'')+'|'+
+       String(route.nationalNumber??route.trainNumber??'');
+     if(!seen.has(key)){seen.add(key);payload.routes.push(route);extra++}
+    }
+    if(!extra)break;
+    if((meta.totalPages&&p>=meta.totalPages)||(!meta.incomplete&&meta.currentPage===p)){
+      pageComplete=true;break;
+    }
+   }
+  }
+  if(!window.PGAuto?.generate)throw Error('Generator tras nie został załadowany');
+  const calculated=window.PGAuto.generate(payload,date);
+  // A date with zero Starogard services is likely unavailable or truncated.
+  // Never archive such a response as a complete railway timetable.
+  if(!calculated.trainAnchors.length)
+   throw Error('API nie zwróciło pociągów regionalnych do/ze Starogardu dla '+date);
+  const page={...pagingInfo(payload),incomplete:!pageComplete,mergedRoutes:payload.routes.length};
+  const record={date,created:stamp(),matrix:calculated.matrix,anchors:calculated.trainAnchors,
    routes:calculated.routes,summary:calculated.summary,paging:page,routeCount:payload.routes.length,
    source:'PKP PLK / Cloudflare Worker'};
- const savedWith=await saveDay(record);
- return {...record,savedWith,fromCache:false};
+  const savedWith=await saveDay(record);
+  return {...record,savedWith,fromCache:false};
+ }catch(e){
+  if(previous&&!force)return {...previous,fromCache:true,stale:true,refreshError:e.message};
+  throw e;
+ }
 }
 function optionsForDisplay(record){
  const d=el('matrixDirection').value,c=el('matrixCarrier').value;
@@ -107,7 +145,7 @@ function renderRecord(record){
  const outbound=all.filter(a=>a.d==='M'),inbound=all.filter(a=>a.d==='R');
  const services=groups.length,choices=rows.length;
  const caution=record.paging?.incomplete?'<div class="alert">Uwaga: odpowiedź API zawiera tylko część stron danych. Liczby nie są gwarancją kompletności rozkładu.</div>':'';
- const savedInfo=record.fromCache?'Zapisana kopia':'Pobrano z API · '+(record.savedWith?'zapisano: '+record.savedWith:'nie udało się trwale zapisać');
+ const savedInfo=record.fromCache?(record.stale?'Starsza zapisana kopia · aktualizacja niedostępna':'Zapisana kopia'):'Pobrano z API · '+(record.savedWith?'zapisano: '+record.savedWith:'nie udało się trwale zapisać');
  el('matrixSummary').innerHTML='<div class="matrixStat"><strong>'+safe(record.date)+'</strong> · '+savedInfo+
    ' · ze Starogardu: <b>'+outbound.length+'</b> · do Starogardu: <b>'+inbound.length+'</b>'+
    ' · widoczne: <b>'+services+'</b> pociągów i <b>'+choices+'</b> dopasowań kolejowych.'+
