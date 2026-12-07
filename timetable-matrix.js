@@ -106,8 +106,9 @@ async function fetchSnapshot(date,{force=false}={}){
    throw Error('API nie zwróciło pociągów regionalnych do/ze Starogardu dla '+date);
   const page={...pagingInfo(payload),incomplete:!pageComplete,mergedRoutes:payload.routes.length};
   const record={date,created:stamp(),matrix:calculated.matrix,anchors:calculated.trainAnchors,
-   routes:calculated.routes,summary:calculated.summary,paging:page,routeCount:payload.routes.length,
-   source:'PKP PLK / Cloudflare Worker'};
+   routes:calculated.routes,summary:calculated.summary,posterDiff:calculated.posterDiff,
+   paging:page,routeCount:payload.routes.length,
+   source:calculated.posterDiff?'Plakat PKP PLK Starogard (odjazdy) + API PLK (przesiadki i przyjazdy)':'PKP PLK / Cloudflare Worker'};
   const savedWith=await saveDay(record);
   return {...record,savedWith,fromCache:false};
  }catch(e){
@@ -146,10 +147,17 @@ function renderRecord(record){
  const services=groups.length,choices=rows.length;
  const caution=record.paging?.incomplete?'<div class="alert">Uwaga: odpowiedź API zawiera tylko część stron danych. Liczby nie są gwarancją kompletności rozkładu.</div>':'';
  const savedInfo=record.fromCache?(record.stale?'Starsza zapisana kopia · aktualizacja niedostępna':'Zapisana kopia'):'Pobrano z API · '+(record.savedWith?'zapisano: '+record.savedWith:'nie udało się trwale zapisać');
+ const poster=record.posterDiff;
+ const posterNotes=poster?'<div style="margin-top:7px"><b>Zweryfikowany plakat PLK Starogard:</b> '+poster.posterTotal+
+  ' odjazdów regionalnych w kierunku Tczewa / Wrzeszcza uwzględnionych tego dnia ('+
+  poster.posterToTczew+' do Tczewa + '+poster.posterDirect+' bezpośrednio do Wrzeszcza). '+
+  (poster.missingInAPI?'Różnice względem API: '+poster.missingInAPI+' pozycji; obowiązują godziny z plakatu.':'Godziny odjazdu zgodne z pobraną odpowiedzią API.')+
+  ' <b>Przesiadki i przyjazdy z pozostałych stacji nadal pochodzą z API.</b></div>':'';
  el('matrixSummary').innerHTML='<div class="matrixStat"><strong>'+safe(record.date)+'</strong> · '+savedInfo+
    ' · ze Starogardu: <b>'+outbound.length+'</b> · do Starogardu: <b>'+inbound.length+'</b>'+
    ' · widoczne: <b>'+services+'</b> pociągów i <b>'+choices+'</b> dopasowań kolejowych.'+
-   '<div>Ostatnie pobranie: '+safe((record.created||'').replace('T',' ').slice(0,16))+' UTC · '+(record.routeCount??'?')+' rekordów trasy z API</div></div>'+caution;
+   '<div>Ostatnie pobranie: '+safe((record.created||'').replace('T',' ').slice(0,16))+' UTC · '+(record.routeCount??'?')+' rekordów trasy z API</div>'+
+   posterNotes+'</div>'+caution;
  if(!groups.length){
   el('matrixResults').innerHTML='<div class="matrixEmpty">Brak dopasowań dla tego filtra. Zmień kierunek, przewoźnika albo tekst wyszukiwania.</div>';return;
  }
