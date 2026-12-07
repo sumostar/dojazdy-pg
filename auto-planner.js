@@ -387,7 +387,7 @@
         // but journeys needing Tczew/Wrzeszcz data must remain unconfirmed.
         const verified=generate({routes:[]},date);
         window.autoRoutes=verified.routes;window.autoTrainAnchors=verified.trainAnchors;
-        status('Tylko plakat PLK Starogard ('+date+'). Dalsze przesiadki wymagają danych Tczew/Wrzeszcz; brak automatycznie potwierdzonych kompletnych podróży.','error');
+        status('Tylko plakat PLK Starogard ('+date+'). Bezpośredni pociąg do Wrzeszcza jest potwierdzony plakatem; przesiadki w Tczewie wymagają danych pozostałych stacji.','error');
         render();
       }else{
         window.autoRoutes=null;window.autoTrainAnchors=null;
