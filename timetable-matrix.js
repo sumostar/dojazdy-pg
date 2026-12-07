@@ -272,11 +272,16 @@ document.querySelectorAll('[data-matrix-date]').forEach(button=>{
  button.addEventListener('click',()=>{el('matrixDate').value=button.dataset.matrixDate;showDay(button.dataset.matrixDate)})
 });
 window.PGMatrix={showDay,saveRange,getSaved,fetchSnapshot,grouped,csv,pagingInfo,renderRecord};
-// Prepare both old and new timetable snapshots on first use: 11–20 December.
-// Do not hammer the API if the first preview itself is unavailable.
+// Before December 13: preview the new working-day timetable and locally archive
+// the 11–20 December changeover. Afterward default to the actual day.
 (async()=>{
- await showDay('2026-12-14');
- if(!(await getSaved('2026-12-14'))){
+ const n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+
+  '-'+String(n.getDate()).padStart(2,'0');
+ const firstDay=today<'2026-12-13'?'2026-12-14':today;
+ el('matrixDate').value=firstDay;
+ await showDay(firstDay);
+ if(today>'2026-12-20')return;
+ if(!(await getSaved(firstDay))){
   el('matrixArchiveState').textContent='Nie udało się potwierdzić nowego rozkładu PKP PLK. Możesz ponowić próbę później.';
   return;
  }
