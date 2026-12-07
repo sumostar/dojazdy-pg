@@ -76,6 +76,33 @@
  .axisTick{font-size:9px}
  .journeyTrain{font-size:9px}
 }
+
+#matrixPanel summary{font-size:15px;color:#183958}
+#matrixPanel>details>summary{font-size:17px}
+#matrixPanel .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#matrixPanel input,#matrixPanel select{min-width:0}
+#matrixState{margin:12px 0;line-height:1.55}
+.matrixLegend{font-size:12px;color:#50657e;margin:10px 0}
+.matrixGroup{margin:15px 0;border:1px solid #dce5ef;border-radius:12px;overflow:hidden}
+.matrixHeading{display:flex;justify-content:space-between;align-items:center;background:#edf4fa;padding:10px 12px;color:#153b5d;font-weight:800;font-size:13px}
+.matrixGroup.return .matrixHeading{background:#e8f4f2;color:#176961}
+.matrixService{border-top:1px solid #e6edf3;padding:10px 12px}
+.matrixService summary{list-style-position:inside;cursor:pointer}
+.matrixServiceTop{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.matrixServiceTime{font-weight:850;font-size:19px;color:#003767;white-space:nowrap;font-variant-numeric:tabular-nums}
+.matrixServiceName{font-weight:750;font-size:12px;color:#28435e}
+.matrixServiceCount{font-size:11px;color:#5d7186;white-space:nowrap}
+.matrixOptions{padding:9px 0 0 6px}
+.matrixOption{display:grid;grid-template-columns:55px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid #edf2f7;font-size:12px}
+.matrixOptionTime{font-size:16px;font-weight:800;color:#003767}
+.matrixOption small{display:block;color:#6b7b90;font-size:11px}
+.matrixIndicator{padding:3px 7px;border-radius:15px;background:#e4f2e9;color:#226442;font-size:10px;font-weight:700}
+.matrixWarning{background:#fff3e0;color:#9b5b13}
+.matrixEmpty{color:#8e5b24;padding:8px 0;font-size:12px}
+.matrixStat{background:#f0f5fa;border-radius:10px;padding:9px 12px;margin:9px 0;line-height:1.5;font-size:12px;color:#38536c}
+#matrixArchiveDetails{margin:12px 0;padding:10px;border:1px solid #dfe7ef;border-radius:12px}
+#matrixArchiveDetails>summary{font-size:13px}
+@media(max-width:480px){#matrixPanel .fields{grid-template-columns:1fr 1fr}.matrixService{padding:9px}.matrixHeading{padding:9px}}
 </style></head><body><header><main><h1>🚆 Dojazdy PG</h1><p>Starogard ↔ Politechnika Gdańska · zapisany rozkład offline</p></main></header><main>
 <section class="panel"><div class="tabs"><button id="morning" class="active">Na uczelnię</button><button id="return">Do domu</button></div>
 <div class="fields"><label><span id="fromLabel">Wyjście z domu — najwcześniej</span><div class="timepick"><button data-step="from:-15">−</button><input id="from" type="time" value="00:00" step="900"><button data-step="from:15">+</button></div><button id="fromNow" class="nowButton" type="button">Od teraz</button></label><label><span id="toLabel">Przyjazd na PG — najpóźniej</span><div class="timepick"><button data-step="to:-15">−</button><input id="to" type="time" value="23:59" step="900"><button data-step="to:15">+</button></div></label><label>Min. przesiadka w Tczewie (min)<input id="rail" type="number" min="0" max="60" value="8"></label><label>Min. PKP–MZK (min)<input id="bus" type="number" min="0" max="60" value="5"></label></div>
@@ -84,6 +111,28 @@
 <p class="muted">Przewozy Regionalne / POLREGIO (REG). Jeden podstawowy wariant na każdy pociąg do lub ze Starogardu; wariant awaryjny jest opcjonalny.</p>
 <div class="controls"><button class="primary" id="applyFilters">Zastosuj filtry</button><button id="reset">Reset</button><button id="all">Wszystkie pełne</button></div>
 <div id="filterHint" class="muted" aria-live="polite">Ustaw godziny i marginesy, następnie wybierz „Zastosuj filtry”.</div><div class="controls"><button class="primary" id="autoRefresh">Odśwież połączenia PKP PLK</button></div><div id="autoStatus" class="muted" role="status" aria-live="polite">Uruchamianie automatycznego planowania…</div><label class="dateLabel">Data podróży <input id="travelDate" type="date"></label></section>
+<section class="panel" id="matrixPanel">
+<details id="matrixDetails" open><summary>Pełna matryca połączeń PKP · POLREGIO + SKM</summary>
+<p class="muted">Połączenia kolejowe Starogard ↔ Tczew ↔ Gdańsk Wrzeszcz na wybrany dzień. Wszystkie pociągi związane ze Starogardem, bezpośrednie i z przesiadką, również bez pasującego MZK 12.</p>
+<div class="fields">
+<label>Data rozkładu <input type="date" id="matrixDate" value="2026-12-14"></label>
+<label>Kierunek <select id="matrixDirection"><option value="M">Ze Starogardu → Gdańsk</option><option value="R">Z Gdańska → Starogard</option><option value="both">Oba kierunki</option></select></label>
+<label>Przewoźnik <select id="matrixCarrier"><option value="all">POLREGIO + SKM</option><option value="POLREGIO">POLREGIO</option><option value="SKM">PKP SKM</option></select></label>
+<label>Szukaj godziny lub numeru pociągu <input type="search" id="matrixText" placeholder="np. 06:48 lub 50706"></label>
+</div>
+<div class="controls"><button id="matrixSearch" class="primary">Wyszukaj i zapisz dzień</button><button id="matrixRecheck">Odśwież z PKP PLK</button></div>
+<div class="controls"><button data-matrix-date="2026-12-11">Stary 11 XII</button><button data-matrix-date="2026-12-13">Nowy 13 XII</button><button data-matrix-date="2026-12-14">Pon. 14 XII</button></div>
+<details id="matrixArchiveDetails"><summary>Zapisz kilka dni i porównaj rozkład</summary>
+<div class="fields"><label>Od dnia <input type="date" id="matrixStart" value="2026-12-13"></label><label>Do dnia <input type="date" id="matrixEnd" value="2026-12-20"></label></div>
+<div class="controls"><button id="matrixSaveRange">Zapisz matrycę dat</button><button id="matrixCompare">Porównaj 11 i 14 grudnia</button><button id="matrixExport">Eksport CSV wyświetlonej matrycy</button></div>
+<p class="muted">Maksymalnie 14 dni naraz. Zapisane dane pozostają w tej przeglądarce do wykorzystania offline; nie są archiwum centralnym.</p>
+<div id="matrixArchiveState" class="muted"></div>
+</details>
+<div id="matrixState" class="muted" role="status" aria-live="polite">Wybierz dzień lub uruchom wyszukiwanie.</div>
+<div id="matrixSummary"></div>
+<div id="matrixResults"></div>
+<p class="muted">Połączenia PKP PLK są planowe. Warianty przesiadkowe obejmują oczekiwanie 5–180 min w Tczewie; kursy bez takiego dopasowania są widoczne osobno. Po 13 XII sprawdź honorowanie miesięcznego biletu POLREGIO w pociągach SKM.</p>
+</details></section>
 <section class="panel" id="liveBox">
 <div class="headline"><div><b>PKP PLK · dane na żywo</b><div class="muted">Pobierane na żądanie przez bezpieczny Cloudflare Worker</div></div><span id="liveState" class="badge">Nie sprawdzono</span></div>
 <div class="controls">
@@ -773,4 +822,4 @@ function renderMzk(){
 }
 $('mzkDirection').onchange=renderMzk;$('mzkDay').onchange=renderMzk;renderMzk();
 switchTo('M');
-</script><script src="auto-planner.js?v=5" defer></script></body></html>
+</script><script src="auto-planner.js?v=6" defer></script><script src="timetable-matrix.js?v=1" defer></script></body></html>
