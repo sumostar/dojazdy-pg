@@ -108,7 +108,7 @@
 <div class="fields"><label><span id="fromLabel">Wyjście z domu — najwcześniej</span><div class="timepick"><button data-step="from:-15">−</button><input id="from" type="time" value="00:00" step="900"><button data-step="from:15">+</button></div><button id="fromNow" class="nowButton" type="button">Od teraz</button></label><label><span id="toLabel">Przyjazd na PG — najpóźniej</span><div class="timepick"><button data-step="to:-15">−</button><input id="to" type="time" value="23:59" step="900"><button data-step="to:15">+</button></div></label><label>Min. przesiadka w Tczewie (min)<input id="rail" type="number" min="0" max="60" value="8"></label><label>Min. PKP–MZK (min)<input id="bus" type="number" min="0" max="60" value="5"></label></div>
 <div class="controls"><label><input id="risky" type="checkbox" checked> Uwzględnij też krótkie przesiadki</label></div>
 <div class="controls"><label><input id="backupToggle" type="checkbox"> Pokaż połączenie awaryjne z dłuższą przesiadką w Tczewie</label></div>
-<p class="muted">Przewozy Regionalne / POLREGIO (REG). Jeden podstawowy wariant na każdy pociąg do lub ze Starogardu; wariant awaryjny jest opcjonalny.</p>
+<p class="muted">POLREGIO + SKM · od 13 grudnia 2026 nowy rozkład i zmiany przewoźników. Jeden główny wariant na pociąg ze Starogardu, plan B opcjonalny. Sprawdź ważność biletu miesięcznego dla SKM.</p>
 <div class="controls"><button class="primary" id="applyFilters">Zastosuj filtry</button><button id="reset">Reset</button><button id="all">Wszystkie pełne</button></div>
 <div id="filterHint" class="muted" aria-live="polite">Ustaw godziny i marginesy, następnie wybierz „Zastosuj filtry”.</div><div class="controls"><button class="primary" id="autoRefresh">Odśwież połączenia PKP PLK</button></div><div id="autoStatus" class="muted" role="status" aria-live="polite">Uruchamianie automatycznego planowania…</div><label class="dateLabel">Data podróży <input id="travelDate" type="date"></label></section>
 <section class="panel" id="matrixPanel">
@@ -139,7 +139,7 @@
 <label>Stacja <select id="stationPick"><option value="8607">Starogard Gdański</option><option value="7112">Tczew</option><option value="7534">Gdańsk Wrzeszcz</option></select></label>
 <label>Kierunek <select id="liveDirection"><option value="out:7112">Do Tczewa</option><option value="in:7112">Z Tczewa (przyjazdy)</option><option value="out:all">Wszystkie odjazdy</option></select></label>
 <button class="primary" id="liveCheck">Sprawdź pociągi PKP</button></div>
-<div class="controls"><label><input id="liveRegional" type="checkbox" checked> Tylko POLREGIO / REG (bilet miesięczny)</label></div>
+<div class="controls"><label><input id="liveRegional" type="checkbox" checked> Tylko pociągi regionalne: POLREGIO + SKM</label></div>
 <div id="liveResult" aria-live="polite"><div class="muted">Kliknij, aby pobrać pełną tablicę rozkładową oraz dostępne opóźnienia. Karty podróży działają także offline.</div></div>
 </section><div id="count" class="summary"></div><section class="panel" id="trainInventory" hidden><details id="trainInventoryDetails"><summary class="trainInventoryToggle">Pociągi regionalne · Starogard Gdański <span id="trainInventoryCount" class="muted"></span></summary><p class="muted">Osobna lista odjazdów i przyjazdów. Nie jest potrzebna do korzystania z planera — rozwiń tylko, gdy chcesz sprawdzić wszystkie pociągi.</p><div id="trainInventoryList"></div></details></section>
 <section class="panel" id="timelinePanel"><div class="headline"><div><b id="timelineTitle">Podróże ze Starogardu → Gdańsk PG</b><div class="muted">Harmonogram w czytelnych przedziałach godzinowych; kliknij wiersz, aby zobaczyć szczegóły</div></div><button id="timelineToggle" aria-pressed="true">Ukryj</button></div><div id="timeline"></div></section>
@@ -308,7 +308,7 @@ function renderTimeline(list){
    const trainLabel=[firstTrain,secondTrain].filter(x=>x&&x.trim()).join(' + ');
    return '<button class="journeyLine" data-jump="'+esc(r.id)+'" aria-label="Przejdź do szczegółów podróży '+chartTime(i.start)+'–'+chartTime(i.end)+'">'+
     '<span class="journeyLabel"><strong>'+chartTime(i.start)+'</strong><small>→ '+chartTime(i.end)+'</small>'+
-    (trainLabel?'<small class="journeyTrain">REG '+esc(trainLabel)+'</small>':'')+'</span>'+
+    (trainLabel?'<small class="journeyTrain">'+esc((r.operators||[]).join(' + ')||'REG')+' '+esc(trainLabel)+'</small>':'')+'</span>'+
     '<span class="journeyTrack">'+segments+'</span>'+
     '<span class="journeyDuration">'+durationText(i.total)+'<small>'+i.totals.wait+' min postoju</small></span></button>';
   }).join('');
@@ -329,7 +329,7 @@ function card(r){
  const mzkRisk=maxMzkBuffer!==null&&maxMzkBuffer<appliedFilters.bus;
  const direct=(r.d==='M'&&!a[4]&&!a[5]&&a[6])||(r.d==='R'&&!a[2]&&!a[3]&&a[4]);
  const tag=r.backup?'Plan B · dłuższa przesiadka':!end?'Niepełna trasa':(risk||mzkRisk)?'Sprawdź krótki margines':direct?'Bez przesiadki kolejowej':'Zgodne z progami';
- const steps=stages(r).map(s=>{const depart=s.type==='train'||s.type==='bus';return '<div class="step '+(depart?'depart':'')+'"><div class="hour">'+(depart?'<strong>'+esc(s.t)+'</strong><small>ODJAZD</small>':esc(s.t))+'</div><div><div class="place">'+(s.type==='train'?'🚆 ':s.type==='bus'?'🚌 ':'')+esc(s.label)+'</div>'+(depart?'<div class="detail">'+(s.type==='train'?'REG '+esc(s.num||'numer do sprawdzenia'):'Autobus 12')+'</div>':'')+(s.type==='train'?'<div class="platform '+(!s.plat?'unknown':'')+'">'+(s.plat?'Peron / tor: '+esc(s.plat):'Sprawdź peron i tor')+'</div>':'')+'</div></div>'}).join('');
+ let railNo=0;const steps=stages(r).map(s=>{const carrier=s.type==='train'?(r.operators?.[railNo++]||'REG'):'';const depart=s.type==='train'||s.type==='bus';return '<div class="step '+(depart?'depart':'')+'"><div class="hour">'+(depart?'<strong>'+esc(s.t)+'</strong><small>ODJAZD</small>':esc(s.t))+'</div><div><div class="place">'+(s.type==='train'?'🚆 ':s.type==='bus'?'🚌 ':'')+esc(s.label)+'</div>'+(depart?'<div class="detail">'+(s.type==='train'?esc(carrier)+' '+esc(s.num||'numer do sprawdzenia'):'Autobus 12')+'</div>':'')+(s.type==='train'?'<div class="platform '+(!s.plat?'unknown':'')+'">'+(s.plat?'Peron / tor: '+esc(s.plat):'Sprawdź peron i tor')+'</div>':'')+'</div></div>'}).join('');
  return '<article id="route-'+esc(r.id)+'" class="trip"><div class="headline"><span class="name">'+esc(r.d==='M'?'Starogard → PG':'PG → Starogard')+(r.backup?' · AWARYJNE':'')+'</span><span class="badge '+(risk||mzkRisk||!end?'warn':'')+'">'+tag+'</span></div><div class="hero"><div><strong>'+esc(a[0])+'</strong><div class="muted">'+(r.d==='M'?'Wyjście z domu':'Wyjście z PG')+'</div></div><div>→</div><div><strong>'+esc(end||'—')+'</strong><div class="muted">'+(end?(r.d==='M'?'Na PG':'W domu'):'Cel nieustalony')+'</div></div></div>'+journeySummary(r)+(end?'':'<div class="alert">Znamy tylko początek trasy. Nie zakładamy niepotwierdzonego połączenia.</div>')+'<div class="divider"></div>'+steps+'<div class="chips"><span>Tczew: '+(g.rail===null?'brak przesiadki / danych':g.rail+' min')+'</span><span>PKP–MZK: '+(g.bus===null?'brak danych':g.bus+' min')+'</span>'+(mzkRisk?'<span style="background:#fff0d9;color:#8c4e0d">Przy maks. 14 min MZK: '+maxMzkBuffer+' min na przesiadkę</span>':'')+'</div><div class="actions"><button data-edit="'+r.id+'">Edytuj godziny / perony</button><button data-copy="'+r.id+'">Kopiuj</button><button data-google="'+r.id+'">Google Calendar</button><button data-ics="'+r.id+'">ICS</button></div></article>';
 }
 const initialFilters={from:'00:00',to:'23:59',rail:8,bus:5,risky:true};
@@ -403,7 +403,7 @@ function renderTrainInventory(){
     const direction=a.d==='M'?'Starogard → '+station(a.to):station(a.from)+' → Starogard';
     return '<div class="anchorChip '+(a.connected?'':'missing')+'">'+
      '<div class="anchorTop"><strong>'+esc(chartTime(a.time))+'</strong><span class="anchorRail">'+(sec.d==='M'?'ODJAZD':'PRZYJAZD')+'</span></div>'+
-     '<div class="anchorNumber">REG '+esc(a.number||'nr niepodany')+'</div>'+
+     '<div class="anchorNumber">'+esc(a.carrier==='SKM'?'SKM':a.carrier==='POLREGIO'?'POLREGIO':'REG')+' '+esc(a.number||'nr niepodany')+'</div>'+
      '<div class="anchorDirection">'+esc(direction)+'</div>'+
      '<small class="anchorConnection">'+(a.connected?'✓ Pełna podróż':'· Bez pełnej trasy z MZK')+'</small>'+
      '</div>';
@@ -427,7 +427,7 @@ function render(){
  const choice=recommendedRows(candidates,f,$('backupToggle').checked);
  const list=choice.chosen.sort((a,b)=>min(a.t[0])-min(b.t[0])||Number(a.backup)-Number(b.backup));
  const totalServices=new Set(complete.map(anchorKey)).size;
- $('count').textContent=(Array.isArray(window.autoRoutes)?'PKP PLK · POLREGIO / REG':'Zapisane warianty offline')+
+ $('count').textContent=(Array.isArray(window.autoRoutes)?'PKP PLK · POLREGIO + SKM':'Zapisane warianty offline')+
  ' · '+choice.services+' z '+totalServices+' kursów · '+list.length+' wariantów';
  $('all').textContent=all?'Powrót do filtrów':'Wszystkie pełne';
  $('filterHint').classList.remove('filterPending');
@@ -508,7 +508,7 @@ $('export').onclick=()=>{const blob=new Blob([JSON.stringify(routes,null,2)],{ty
 $('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v)||!v.every(x=>x.id&&x.d&&Array.isArray(x.t)))throw Error('Nieprawidłowa baza');routes=v;save();render()}catch(err){alert('Błąd importu: '+err.message)}e.target.value=''};
 $('restore').onclick=()=>{if(confirm('Przywrócić bazowe godziny?')){routes=JSON.parse(JSON.stringify(seed));save();render()}};
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-function calendarEvent(r){const date=$('travelDate').value||new Date().toISOString().slice(0,10);const d=date.replaceAll('-','');const arr=r.d==='M'?r.t[7]:r.t[6];const stamp=t=>d+'T'+t.replace(':','')+'00';const title=r.d==='M'?'Dojazd na PG':'Powrót z PG do domu';const description=stages(r).map(s=>s.t+' — '+s.label+(s.num?' REG '+s.num:'')+(s.plat?' peron '+s.plat:'')).join('\n')+'\nGodziny planowe; sprawdź perony i aktualny rozkład. W Google Calendar wybierz kalendarz rodzinny.';return {date,start:stamp(r.t[0]),end:stamp(arr),title,description};}
+function calendarEvent(r){const date=$('travelDate').value||new Date().toISOString().slice(0,10);const d=date.replaceAll('-','');const arr=r.d==='M'?r.t[7]:r.t[6];const stamp=t=>d+'T'+t.replace(':','')+'00';const title=r.d==='M'?'Dojazd na PG':'Powrót z PG do domu';let number=0;const description=stages(r).map(s=>s.t+' — '+s.label+(s.num?' '+(r.operators?.[number++]||'REG')+' '+s.num:'')+(s.plat?' peron '+s.plat:'')).join('\n')+'\nGodziny planowe; sprawdź perony i aktualny rozkład. W Google Calendar wybierz kalendarz rodzinny.';return {date,start:stamp(r.t[0]),end:stamp(arr),title,description};}
 const now=new Date();$('travelDate').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
 document.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{const [id,amount]=b.dataset.step.split(':');const old=min($(id).value);if(old===null)return;const next=Math.min(1439,Math.max(0,old+Number(amount)));$(id).value=String(Math.floor(next/60)).padStart(2,'0')+':'+String(next%60).padStart(2,'0');$('filterHint').classList.add('filterPending');$('filterHint').textContent='Zmieniono godzinę — kliknij „Zastosuj filtry”.';}));
 // A real-time board is separate from timetable matches; matching by public train
@@ -552,12 +552,12 @@ function liveScheduledOn(route,date){
 }
 function liveRegionalOnly(route){
  if(!$('liveRegional').checked)return true;
- if(window.PGAuto?.isPolregioRoute)return window.PGAuto.isPolregioRoute(route);
+ if(window.PGAuto?.isRegionalRoute)return window.PGAuto.isRegionalRoute(route);
  const carrier=String(route.carrierCode||route.carrierName||'').toUpperCase();
- if(carrier)return carrier==='PR'||carrier.includes('POLREGIO')||carrier.includes('PRZEWOZY REGIONALNE');
+ if(carrier)return carrier==='PR'||carrier.includes('POLREGIO')||carrier.includes('PRZEWOZY REGIONALNE')||carrier.includes('SKM');
  const cat=String(route.commercialCategorySymbol||'').toUpperCase();
- return ['REG','R','PR','RP'].includes(cat) ||
- (route.stations||[]).some(s=>['REG','R','PR','RP'].includes(String(s.departureCommercialCategory||s.arrivalCommercialCategory||'').toUpperCase()));
+ return ['REG','R','PR','RP','R3','S1'].includes(cat) ||
+ (route.stations||[]).some(s=>['REG','R','PR','RP','R3','S1'].includes(String(s.departureCommercialCategory||s.arrivalCommercialCategory||'').toUpperCase()));
 }
 function liveMatchesDirection(stops,i,selector){
  const [movement,other]=selector.split(':');
@@ -822,4 +822,4 @@ function renderMzk(){
 }
 $('mzkDirection').onchange=renderMzk;$('mzkDay').onchange=renderMzk;renderMzk();
 switchTo('M');
-</script><script src="auto-planner.js?v=6" defer></script><script src="timetable-matrix.js?v=1" defer></script></body></html>
+</script><script src="auto-planner.js?v=7" defer></script><script src="timetable-matrix.js?v=2" defer></script></body></html>
