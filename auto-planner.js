@@ -177,9 +177,23 @@
   }
   function generate(payload,date){
     const trains=extractTrains(payload,date);
-    const sw=uniqueLegs(legs(trains,ST.stg,ST.wrz,date));
-    const st=uniqueLegs(legs(trains,ST.stg,ST.tcz,date));
+    // Official station poster takes priority over operational API estimates for
+    // departures from Starogard from 13 December 2026 to 13 March 2027.
+    // Other legs still come from PLK schedules; without verified upstream
+    // station posters we do not invent a Tczew or Wrzeszcz departure.
+    const poster=window.PGPosterSTG?.serviceLegs(date)||null;
+    const apiToTczew=uniqueLegs(legs(trains,ST.stg,ST.tcz,date));
+    const apiDirect=uniqueLegs(legs(trains,ST.stg,ST.wrz,date));
+    const st=poster?uniqueLegs(poster.tc):apiToTczew;
+    const sw=poster?uniqueLegs(poster.wrz):apiDirect;
     const tw=uniqueLegs(legs(trains,ST.tcz,ST.wrz,date));
+    const posterDiff=poster?{
+      posterTotal:st.length+sw.length,
+      posterToTczew:st.length,posterDirect:sw.length,
+      apiToTczew:apiToTczew.length,apiDirect:apiDirect.length,
+      missingInAPI:st.filter(a=>!apiToTczew.some(b=>a.number===b.number&&a.dep===b.dep)).length+
+        sw.filter(a=>!apiDirect.some(b=>a.number===b.number&&a.dep===b.dep)).length
+    }:null;
     const ws=uniqueLegs(legs(trains,ST.wrz,ST.stg,date));
     const wt=uniqueLegs(legs(trains,ST.wrz,ST.tcz,date));
     const ts=uniqueLegs(legs(trains,ST.tcz,ST.stg,date));
@@ -307,7 +321,7 @@
     const trainAnchors=[...outbound,...inbound].sort((a,b)=>a.time-b.time);
     const morningServices=outbound.filter(a=>a.connected).length;
     const returnServices=inbound.filter(a=>a.connected).length;
-    return {routes:data,trainAnchors,matrix,summary:{scheduleTrains:trains.length,
+    return {routes:data,trainAnchors,matrix,posterDiff,summary:{scheduleTrains:trains.length,
       starogardOutbound:outbound.length,starogardInbound:inbound.length,
       morning:morningServices,returns:returnServices,
       missingMorning:outbound.length-morningServices,missingReturn:inbound.length-returnServices,
