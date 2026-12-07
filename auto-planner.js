@@ -381,7 +381,19 @@
     }catch(err){
       if(seq!==requestSerial)return;
       if(Array.isArray(window.autoRoutes))status('Nie udało się odświeżyć: używam ostatniego zapisanego rozkładu.','cached');
-      else{window.autoRoutes=null;window.autoTrainAnchors=null;status('Brak rozkładu online ('+err.message+'). Pokazuję zapisane warianty offline.','error');render()}
+      else if(window.PGPosterSTG?.applies(date)){
+        // Never show obsolete November trips under a December 2026 date.
+        // On failed API reads the official Starogard departures remain visible,
+        // but journeys needing Tczew/Wrzeszcz data must remain unconfirmed.
+        const verified=generate({routes:[]},date);
+        window.autoRoutes=verified.routes;window.autoTrainAnchors=verified.trainAnchors;
+        status('Tylko plakat PLK Starogard ('+date+'). Dalsze przesiadki wymagają danych Tczew/Wrzeszcz; brak automatycznie potwierdzonych kompletnych podróży.','error');
+        render();
+      }else{
+        window.autoRoutes=null;window.autoTrainAnchors=null;
+        status('Brak rozkładu online ('+err.message+'). Pokazuję zapisane warianty offline.','error');
+        render();
+      }
     }finally{if(button)button.disabled=false}
   }
   window.PGAuto={generate,load,extractTrains,legs,busTimes,isPolregioRoute,isRegionalRoute,carrierOf};
