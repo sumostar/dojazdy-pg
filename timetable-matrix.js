@@ -63,7 +63,9 @@ async function fetchSnapshot(date,{force=false}={}){
  const age=previous?.created?Date.now()-Date.parse(previous.created):Infinity;
  // Recheck stored future timetables every 12 h: PLK may issue a correction
  // before 13 December or a later engineering/holiday adjustment.
- if(!force&&previous&&age>=0&&age<12*3600*1000)return {...previous,fromCache:true};
+ const posterRequired=!!window.PGPosterSTG?.applies(date);
+ const posterBacked=!posterRequired||!!previous?.posterDiff;
+ if(!force&&previous&&posterBacked&&age>=0&&age<12*3600*1000)return {...previous,fromCache:true};
  try{
   const path='?date='+encodeURIComponent(date)+'&stations=8607%2C7112%2C7534&pageSize=10000';
   const fetchPage=async(page)=>{
@@ -112,7 +114,21 @@ async function fetchSnapshot(date,{force=false}={}){
   const savedWith=await saveDay(record);
   return {...record,savedWith,fromCache:false};
  }catch(e){
-  if(previous&&!force)return {...previous,fromCache:true,stale:true,refreshError:e.message};
+  if(previous&&!force&&posterBacked)return {...previous,fromCache:true,stale:true,refreshError:e.message};
+  // If Tczew/Wrzeszcz data cannot be retrieved, still preserve every actual
+  // Starogard departure from the official PDF. Never invent a connection.
+  if(posterRequired){
+   const posterOnly=window.PGAuto?.generate({routes:[]},date);
+   if(posterOnly?.trainAnchors?.length){
+    const record={date,created:stamp(),matrix:posterOnly.matrix,
+      anchors:posterOnly.trainAnchors,routes:posterOnly.routes,
+      summary:posterOnly.summary,posterDiff:posterOnly.posterDiff,
+      paging:{incomplete:true,missingOtherStations:true},
+      routeCount:0,source:'TYLKO PLAKAT PKP PLK Starogard; brak danych Tczew i Wrzeszcz'};
+    const savedWith=await saveDay(record);
+    return {...record,savedWith,fromCache:false,posterOnly:true,refreshError:e.message};
+   }
+  }
   throw e;
  }
 }
@@ -145,7 +161,10 @@ function renderRecord(record){
  const all=record.anchors||[];
  const outbound=all.filter(a=>a.d==='M'),inbound=all.filter(a=>a.d==='R');
  const services=groups.length,choices=rows.length;
- const caution=record.paging?.incomplete?'<div class="alert">Uwaga: odpowiedź API zawiera tylko część stron danych. Liczby nie są gwarancją kompletności rozkładu.</div>':'';
+ const caution=record.paging?.missingOtherStations?
+ '<div class="alert"><b>Brak danych Tczewa i Wrzeszcza.</b> Używam tylko zweryfikowanego plakatu odjazdów ze Starogardu. Przesiadki są niepotwierdzone i nie zostaną dopisane na podstawie domysłów.</div>':
+ record.paging?.incomplete?
+ '<div class="alert">Uwaga: odpowiedź API może być niepełna. Zweryfikowany plakat ze Starogardu jest zachowany, ale kompletność dalszych połączeń wymaga sprawdzenia.</div>':'';
  const savedInfo=record.fromCache?(record.stale?'Starsza zapisana kopia · aktualizacja niedostępna':'Zapisana kopia'):'Pobrano z API · '+(record.savedWith?'zapisano: '+record.savedWith:'nie udało się trwale zapisać');
  const poster=record.posterDiff;
  const posterNotes=poster?'<div style="margin-top:7px"><b>Zweryfikowany plakat PLK Starogard:</b> '+poster.posterTotal+
