@@ -99,6 +99,9 @@
 .matrixIndicator{padding:3px 7px;border-radius:15px;background:#e4f2e9;color:#226442;font-size:10px;font-weight:700}
 .matrixWarning{background:#fff3e0;color:#9b5b13}
 .matrixEmpty{color:#8e5b24;padding:8px 0;font-size:12px}
+#matrixPanel .matrixSources{border-top:1px solid #dfe6ee;margin-top:12px;padding:8px 0}
+#matrixPanel .matrixSources>summary{font-size:13px;font-weight:700}
+#matrixPanel .matrixSources p{font-size:12px;line-height:1.55;color:#4f6277}
 .matrixStat{background:#f0f5fa;border-radius:10px;padding:9px 12px;margin:9px 0;line-height:1.5;font-size:12px;color:#38536c}
 #matrixArchiveDetails{margin:12px 0;padding:10px;border:1px solid #dfe7ef;border-radius:12px}
 #matrixArchiveDetails>summary{font-size:13px}
@@ -113,7 +116,7 @@
 <div id="filterHint" class="muted" aria-live="polite">Ustaw godziny i marginesy, następnie wybierz „Zastosuj filtry”.</div><div class="controls"><button class="primary" id="autoRefresh">Odśwież połączenia PKP PLK</button></div><div id="autoStatus" class="muted" role="status" aria-live="polite">Uruchamianie automatycznego planowania…</div><label class="dateLabel">Data podróży <input id="travelDate" type="date"></label></section>
 <section class="panel" id="matrixPanel">
 <details id="matrixDetails" open><summary>Pełna matryca połączeń PKP · POLREGIO + SKM</summary>
-<p class="muted">Połączenia kolejowe Starogard ↔ Tczew ↔ Gdańsk Wrzeszcz na wybrany dzień. Wszystkie pociągi związane ze Starogardem, bezpośrednie i z przesiadką, również bez pasującego MZK 12.</p>
+<p class="muted">Połączenia kolejowe Starogard ↔ Tczew ↔ Gdańsk Wrzeszcz na wybrany dzień, bezpośrednie i z przesiadką, również bez MZK 12. <b>Od 13 XII 2026 odjazdy ze Starogardu weryfikowane są na podstawie oficjalnego plakatu PLK ważnego do 13 III 2027.</b> Dalsze połączenia i powroty weryfikowane są z rozkładem PKP PLK.</p>
 <div class="fields">
 <label>Data rozkładu <input type="date" id="matrixDate" value="2026-12-14"></label>
 <label>Kierunek <select id="matrixDirection"><option value="M">Ze Starogardu → Gdańsk</option><option value="R">Z Gdańska → Starogard</option><option value="both">Oba kierunki</option></select></label>
@@ -132,7 +135,11 @@
 <div id="matrixSummary"></div>
 <div id="matrixResults"></div>
 <p class="muted">Połączenia PKP PLK są planowe. Warianty przesiadkowe obejmują oczekiwanie 5–180 min w Tczewie; kursy bez takiego dopasowania są widoczne osobno. Po 13 XII sprawdź honorowanie miesięcznego biletu POLREGIO w pociągach SKM.</p>
-<p class="muted">Źródła do niezależnego sprawdzenia: <a href="https://www.skm.pkp.pl/dla-pasazera/aktualnosci/informacje-dla-podroznych/artykul/rozklad-jazdy-pociagow-pkp-skm-od-13122026-r-do-12032027-r" target="_blank" rel="noopener">oficjalny rozkład SKM od 13 XII</a> i <a href="https://portalpasazera.pl" target="_blank" rel="noopener">Portal Pasażera PKP PLK</a>.</p>
+<details class="matrixSources"><summary>Oficjalne źródła i tablice dla trzech stacji</summary>
+<p><strong>Starogard Gdański</strong> — plakat odjazdów PLK 13 XII 2026 – 13 III 2027, aktualizacja wg stanu na 1 XII 2026 (plik dostarczony przez użytkownika). Zapisano 17 odjazdów do Tczewa i 1 bezpośredni do Wrzeszcza; osobno respektowane są wyjątki kursowania.</p>
+<p><strong>Tczew i Gdańsk Wrzeszcz</strong> — <a href="https://portalpasazera.pl/Plakaty" target="_blank" rel="noopener">oficjalna wyszukiwarka plakatów PKP PLK</a> (wyszukaj kolejno „Tczew” oraz „Gdańsk Wrzeszcz”, wybierz odjazdy i przyjazdy). Automatyczne dopasowanie dalszych pociągów bazuje na rozkładzie API PLK, dopóki plakat dla każdej z tych stacji nie zostanie osobno zweryfikowany.</p>
+<p><strong>SKM na odcinku Gdańsk–Tczew</strong> — <a href="https://www.skm.pkp.pl/files/user-uploads/aktualnosci/rj_13.12.2026-13.03.2027/REG/REG_ROB_14.12.2026-12.03.2027.pdf" target="_blank" rel="noopener">oficjalna tablica regionalna SKM na dni robocze od 14 XII</a>. <a href="https://www.skm.pkp.pl/dla-pasazera/aktualnosci/informacje-dla-podroznych/artykul/rozklad-jazdy-pociagow-pkp-skm-od-13122026-r-do-12032027-r" target="_blank" rel="noopener">Wszystkie warianty i terminy kursowania SKM</a>.</p>
+</details>
 </details></section>
 <section class="panel" id="liveBox">
 <div class="headline"><div><b>PKP PLK · dane na żywo</b><div class="muted">Pobierane na żądanie przez bezpieczny Cloudflare Worker</div></div><span id="liveState" class="badge">Nie sprawdzono</span></div>
@@ -823,4 +830,4 @@ function renderMzk(){
 }
 $('mzkDirection').onchange=renderMzk;$('mzkDay').onchange=renderMzk;renderMzk();
 switchTo('M');
-</script><script src="auto-planner.js?v=8" defer></script><script src="timetable-matrix.js?v=4" defer></script></body></html>
+</script><script src="poster-starogard-2027.js?v=1" defer></script><script src="auto-planner.js?v=9" defer></script><script src="timetable-matrix.js?v=5" defer></script></body></html>
