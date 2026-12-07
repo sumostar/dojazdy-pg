@@ -162,7 +162,7 @@ function renderRecord(record){
  const outbound=all.filter(a=>a.d==='M'),inbound=all.filter(a=>a.d==='R');
  const services=groups.length,choices=rows.length;
  const caution=record.paging?.missingOtherStations?
- '<div class="alert"><b>Brak danych Tczewa i Wrzeszcza.</b> Używam tylko zweryfikowanego plakatu odjazdów ze Starogardu. Przesiadki są niepotwierdzone i nie zostaną dopisane na podstawie domysłów.</div>':
+ '<div class="alert"><b>Brak danych tablic Tczewa i Wrzeszcza.</b> Używam plakatu Starogardu: bezpośredni pociąg do Wrzeszcza jest potwierdzony, ale przesiadek w Tczewie nie dopisuję na podstawie domysłów.</div>':
  record.paging?.incomplete?
  '<div class="alert">Uwaga: odpowiedź API może być niepełna. Zweryfikowany plakat ze Starogardu jest zachowany, ale kompletność dalszych połączeń wymaga sprawdzenia.</div>':'';
  const savedInfo=record.fromCache?(record.stale?'Starsza zapisana kopia · aktualizacja niedostępna':'Zapisana kopia'):'Pobrano z API · '+(record.savedWith?'zapisano: '+record.savedWith:'nie udało się trwale zapisać');
