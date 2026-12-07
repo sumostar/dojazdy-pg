@@ -62,28 +62,33 @@
     }
     return found.map(v=>String(v).trim().toUpperCase()).filter(Boolean);
   }
-  function isPolregioRoute(route){
-    const carrierFields=['carrierCode','carrierName','carrierSymbol','carrierShortName','carrier',
+  function carrierOf(route){
+    const fields=['carrierCode','carrierName','carrierSymbol','carrierShortName','carrier',
       'operatorCode','operatorName','operator','railwayUndertaking','railwayUndertakingCode',
       'railwayUndertakingName','trainOperator','commercialCarrier','commercialCarrierCode'];
-    const carriers=namedValues(route,carrierFields);
-    // A recognized operator identity is more reliable than the service category.
-    if(carriers.length){
-      return carriers.some(v=>/^(PR|POLREGIO|PRZEWOZY REGIONALNE)$/.test(v)||
-        v.includes('POLREGIO')||v.includes('PRZEWOZY REGIONALNE'));
-    }
-    const catFields=['commercialCategorySymbol','commercialCategory','category','categorySymbol',
+    const values=namedValues(route,fields);
+    const isPR=v=>/^(PR|POLREGIO|PRZEWOZY REGIONALNE)$/.test(v)||
+       v.includes('POLREGIO')||v.includes('PRZEWOZY REGIONALNE');
+    const isSKM=v=>/^(SKM|SKMT|PKP SKM|SKM3)$/.test(v)||v.includes('SKM')||
+       v.includes('SZYBKA KOLEJ MIEJSKA');
+    if(values.some(isPR))return 'POLREGIO';
+    if(values.some(isSKM))return 'SKM';
+    // Explicitly named nonregional operators must never pass through by category.
+    if(values.length)return null;
+    const categories=['commercialCategorySymbol','commercialCategory','category','categorySymbol',
       'trainCategory','trainCategorySymbol','departureCommercialCategory','arrivalCommercialCategory'];
-    const categories=[...namedValues(route,catFields)];
-    for(const s of Array.isArray(route.stations)?route.stations:[]){
-      categories.push(...namedValues(s,catFields));
-    }
-    return categories.some(v=>/^(REG|R|RP|PR)$/.test(v));
+    const all=[...namedValues(route,categories)];
+    for(const s of Array.isArray(route.stations)?route.stations:[])all.push(...namedValues(s,categories));
+    if(all.some(v=>/^(S1|S2|R3|SKM)$/.test(v)))return 'SKM';
+    if(all.some(v=>/^(REG|R|RP|PR)$/.test(v)))return 'REGIONALNY';
+    return null;
   }
+  function isPolregioRoute(route){return carrierOf(route)==='POLREGIO'}
+  function isRegionalRoute(route){return carrierOf(route)!==null}
   function extractTrains(payload,date){
     const trains=[];
     for(const route of Array.isArray(payload?.routes)?payload.routes:[]){
-      if(!operatingOn(route,date)||!isPolregioRoute(route))continue;
+      if(!operatingOn(route,date)||!isRegionalRoute(route))continue;
       const stations=Array.isArray(route.stations)?route.stations:[];
       // Do not re-sort: the station list is ordered along the service's route.
       const stops=stations.map((s,i)=>{
@@ -95,7 +100,8 @@
         };
       });
       const id=String(route.scheduleId||'')+':'+String(route.orderId||'')+':'+date;
-      trains.push({id,stops,number:String(route.nationalNumber||route.trainNumber||'').trim()});
+      trains.push({id,stops,number:String(route.nationalNumber||route.trainNumber||'').trim(),
+        carrier:carrierOf(route)||'REGIONALNY'});
     }
     return trains;
   }
@@ -114,7 +120,7 @@
           if(arrival-a.dep<=0||arrival-a.dep>240)continue;
           out.push({id:train.id+':'+i+':'+j,trainId:train.id,from,to,
             dep:a.dep,arr:arrival,
-            number:a.number||train.number||'',
+            number:a.number||train.number||'', carrier:train.carrier,
             platform:a.platform});
           break;
         }
@@ -153,7 +159,7 @@
       second?clock(first.arr):'',second?clock(second.dep):'',clock(wrz),clock(pg),
       first.number,second?second.number:'',second?second.platform:first.platform,first.platform];
     return {id:'auto-M-'+first.id+(second?'-'+second.id:'')+'-bus-'+bus.dep,d:'M',t,auto:true,direct,
-      anchors:[first.id,second?.id||''],source:'PKP PLK',
+      anchors:[first.id,second?.id||''],operators:[first.carrier||'REGIONALNY',second?.carrier||''].filter(Boolean),source:'PKP PLK',
       uncertainBus:bus.tag==='s',busBuffer:first.dep-stgArrival};
   }
   function returnCandidate(first,second,buses,minimumBusBuffer=2){
@@ -167,7 +173,7 @@
       second?clock(second.dep):'',clock(end.arr),clock(bus.dep),clock(home),
       first.number,second?second.number:'',first.platform,second?second.platform:''];
     return {id:'auto-R-'+first.id+(second?'-'+second.id:'')+'-bus-'+bus.dep,d:'R',t,auto:true,direct:!second,
-      anchors:[first.id,second?.id||''],source:'PKP PLK',busBuffer:bus.dep-end.arr};
+      anchors:[first.id,second?.id||''],operators:[first.carrier||'REGIONALNY',second?.carrier||''].filter(Boolean),source:'PKP PLK',busBuffer:bus.dep-end.arr};
   }
   function generate(payload,date){
     const trains=extractTrains(payload,date);
@@ -232,7 +238,7 @@
       for(const leg of [...first,...second]){
         const key=leg.from+'|'+leg.to+'|'+(direction==='M'?leg.dep:leg.arr)+'|'+leg.number;
         const anchor={key,id:leg.id,d:direction,time:direction==='M'?leg.dep:leg.arr,
-          number:leg.number||'',connected:false,from:leg.from,to:leg.to,trainId:leg.trainId};
+          number:leg.number||'',carrier:leg.carrier||'REGIONALNY',connected:false,from:leg.from,to:leg.to,trainId:leg.trainId};
         if(!byService.has(leg.trainId))byService.set(leg.trainId,anchor);
         else if(leg.to===ST.wrz||leg.from===ST.wrz)byService.set(leg.trainId,anchor);
       }
@@ -246,10 +252,62 @@
     const inboundLegIds=new Set(data.filter(r=>r.d==='R').map(r=>r.anchors[1]||r.anchors[0]));
     for(const a of outbound)a.connected=outboundLegIds.has(a.id)||data.some(r=>r.d==='M'&&r.anchors[0]?.startsWith(a.trainId+':'));
     for(const a of inbound)a.connected=inboundLegIds.has(a.id)||data.some(r=>r.d==='R'&&(r.anchors[1]||r.anchors[0])?.startsWith(a.trainId+':'));
+    // Every rail connection for a given Starogard anchor, irrespective of bus.
+    // 0..180 min transfer window is configurable in the matrix search.
+    function railMatrix(maxTransfer=180,minTransfer=5){
+      const matrix=[];
+      const directOut=new Map(sw.map(x=>[x.trainId,x]));
+      const directIn=new Map(ws.map(x=>[x.trainId,x]));
+      const matching=(a,b,direction)=>{
+        const layover=direction==='M'?b.dep-a.arr:a.dep-b.arr;
+        return layover>=minTransfer&&layover<=maxTransfer;
+      };
+      for(const anchor of outbound){
+        const first=st.find(l=>l.trainId===anchor.trainId);
+        const direct=directOut.get(anchor.trainId);
+        if(direct){
+          matrix.push({d:'M',train:direct.number,carrier:direct.carrier,
+            start:clock(direct.dep),via:'',end:clock(direct.arr),transfer:null,
+            second:'',secondCarrier:'',direct:true,
+            status:'bezpośredni',source:'PKP PLK'});
+          continue;
+        }
+        if(!first)continue;
+        const alternatives=tw.filter(x=>matching(first,x,'M')).sort((a,b)=>a.arr-b.arr);
+        if(!alternatives.length)matrix.push({d:'M',train:first.number,carrier:first.carrier,
+          start:clock(first.dep),via:clock(first.arr),end:'',transfer:null,
+          second:'',secondCarrier:'',direct:false,status:'bez dalszego połączenia',source:'PKP PLK'});
+        for(const second of alternatives)matrix.push({d:'M',train:first.number,carrier:first.carrier,
+          start:clock(first.dep),via:clock(first.arr),end:clock(second.arr),
+          transfer:second.dep-first.arr,second:second.number,secondCarrier:second.carrier,
+          next:clock(second.dep),direct:false,status:'z przesiadką',source:'PKP PLK'});
+      }
+      for(const anchor of inbound){
+        const last=ts.find(l=>l.trainId===anchor.trainId);
+        const direct=directIn.get(anchor.trainId);
+        if(direct){
+          matrix.push({d:'R',train:direct.number,carrier:direct.carrier,
+            start:clock(direct.dep),via:'',end:clock(direct.arr),transfer:null,
+            second:'',secondCarrier:'',direct:true,status:'bezpośredni',source:'PKP PLK'});
+          continue;
+        }
+        if(!last)continue;
+        const alternatives=wt.filter(x=>matching(last,x,'R')).sort((a,b)=>b.dep-a.dep);
+        if(!alternatives.length)matrix.push({d:'R',train:last.number,carrier:last.carrier,
+          start:'',via:clock(last.dep),end:clock(last.arr),transfer:null,
+          second:'',secondCarrier:'',direct:false,status:'bez wcześniejszego połączenia',source:'PKP PLK'});
+        for(const first of alternatives)matrix.push({d:'R',train:last.number,carrier:last.carrier,
+          start:clock(first.dep),via:clock(last.dep),end:clock(last.arr),
+          transfer:last.dep-first.arr,second:first.number,secondCarrier:first.carrier,
+          next:clock(first.arr),direct:false,status:'z przesiadką',source:'PKP PLK'});
+      }
+      return matrix;
+    }
+    const matrix=railMatrix();
     const trainAnchors=[...outbound,...inbound].sort((a,b)=>a.time-b.time);
     const morningServices=outbound.filter(a=>a.connected).length;
     const returnServices=inbound.filter(a=>a.connected).length;
-    return {routes:data,trainAnchors,summary:{scheduleTrains:trains.length,
+    return {routes:data,trainAnchors,matrix,summary:{scheduleTrains:trains.length,
       starogardOutbound:outbound.length,starogardInbound:inbound.length,
       morning:morningServices,returns:returnServices,
       missingMorning:outbound.length-morningServices,missingReturn:inbound.length-returnServices,
@@ -299,7 +357,7 @@
       else{window.autoRoutes=null;window.autoTrainAnchors=null;status('Brak rozkładu online ('+err.message+'). Pokazuję zapisane warianty offline.','error');render()}
     }finally{if(button)button.disabled=false}
   }
-  window.PGAuto={generate,load,extractTrains,legs,busTimes,isPolregioRoute};
+  window.PGAuto={generate,load,extractTrains,legs,busTimes,isPolregioRoute,isRegionalRoute,carrierOf};
   document.getElementById('autoRefresh')?.addEventListener('click',()=>load(true));
   document.getElementById('travelDate')?.addEventListener('change',()=>{window.autoRoutes=null;window.autoTrainAnchors=null;render();load()});
   load();
