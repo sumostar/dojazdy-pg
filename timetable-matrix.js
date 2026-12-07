@@ -241,9 +241,21 @@ async function compare(){
  try{
   const [before,after]=await Promise.all([fetchSnapshot('2026-12-11'),fetchSnapshot('2026-12-14')]);
   const count=(r,d)=>r.anchors.filter(x=>x.d===d).length;
-  statusEl.textContent='11 XII: ze Starogardu '+count(before,'M')+', do Starogardu '+count(before,'R')+
-   ' · 14 XII: ze Starogardu '+count(after,'M')+', do Starogardu '+count(after,'R')+
-   '. To porównanie liczby kursów w dwa dni robocze, nie tych samych numerów pociągów.';
+  const carriers=(r,carrier)=>r.anchors.filter(x=>x.carrier===carrier).length;
+  const serviceKey=x=>x.d+'|'+x.time+'|'+x.number;
+  const prev=new Set(before.anchors.map(serviceKey)),next=new Set(after.anchors.map(serviceKey));
+  const newly=after.anchors.filter(x=>!prev.has(serviceKey(x)));
+  const gone=before.anchors.filter(x=>!next.has(serviceKey(x)));
+  const fmt=a=>a.slice(0,12).map(x=>(x.d==='M'?'ze STG ':'do STG ')+
+   String(Math.floor(x.time/60)).padStart(2,'0')+':'+String(x.time%60).padStart(2,'0')+
+   ' '+(x.carrier==='SKM'?'SKM ':'REG ')+(x.number||'')).join(', ');
+  statusEl.innerHTML='<div class="matrixStat"><strong>Zmiana rozkładu 11 → 14 grudnia 2026</strong>'+
+    '<div>11 XII: '+count(before,'M')+' odjazdów / '+count(before,'R')+' przyjazdów, SKM '+carriers(before,'SKM')+', POLREGIO '+carriers(before,'POLREGIO')+'.</div>'+
+    '<div>14 XII: '+count(after,'M')+' odjazdów / '+count(after,'R')+' przyjazdów, SKM '+carriers(after,'SKM')+', POLREGIO '+carriers(after,'POLREGIO')+'.</div>'+
+    '<div>Nowe godziny lub numery kursów: '+newly.length+'; wycofane lub przesunięte: '+gone.length+'.</div>'+
+    (newly.length?'<div><b>Nowe / zmienione:</b> '+safe(fmt(newly))+(newly.length>12?'…':'')+'</div>':'')+
+    (gone.length?'<div><b>Poprzednie:</b> '+safe(fmt(gone))+(gone.length>12?'…':'')+'</div>':'')+
+    '<small>Porównano piątek i poniedziałek, więc różnice mogą wynikać także z dni kursowania.</small></div>';
  }catch(e){statusEl.textContent='Nie można porównać: '+e.message}
  finally{btn.disabled=false}
 }
@@ -260,12 +272,15 @@ document.querySelectorAll('[data-matrix-date]').forEach(button=>{
  button.addEventListener('click',()=>{el('matrixDate').value=button.dataset.matrixDate;showDay(button.dataset.matrixDate)})
 });
 window.PGMatrix={showDay,saveRange,getSaved,fetchSnapshot,grouped,csv,pagingInfo,renderRecord};
-// Prepare the December timetable proactively: preview Monday 14 December and
-// archive individual operating days 13–20 December once per browser profile.
-// Future departures are stored by date rather than copied from November.
+// Prepare both old and new timetable snapshots on first use: 11–20 December.
+// Do not hammer the API if the first preview itself is unavailable.
 (async()=>{
  await showDay('2026-12-14');
- const first=await getSaved('2026-12-13'),last=await getSaved('2026-12-20');
+ if(!(await getSaved('2026-12-14'))){
+  el('matrixArchiveState').textContent='Nie udało się potwierdzić nowego rozkładu PKP PLK. Możesz ponowić próbę później.';
+  return;
+ }
+ const first=await getSaved('2026-12-11'),last=await getSaved('2026-12-20');
  if(!first||!last)await saveRange();
 })();
 })();
