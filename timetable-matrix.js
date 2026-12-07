@@ -222,6 +222,12 @@ document.querySelectorAll('[data-matrix-date]').forEach(button=>{
  button.addEventListener('click',()=>{el('matrixDate').value=button.dataset.matrixDate;showDay(button.dataset.matrixDate)})
 });
 window.PGMatrix={showDay,saveRange,getSaved,fetchSnapshot,grouped,csv,pagingInfo,renderRecord};
-// The new timetable preview defaults to Monday 14 December, not to the outdated
-// November baseline. It is fetched on demand to avoid unnecessary API traffic.
+// Prepare the December timetable proactively: preview Monday 14 December and
+// archive individual operating days 13–20 December once per browser profile.
+// Future departures are stored by date rather than copied from November.
+(async()=>{
+ await showDay('2026-12-14');
+ const first=await getSaved('2026-12-13'),last=await getSaved('2026-12-20');
+ if(!first||!last)await saveRange();
+})();
 })();
