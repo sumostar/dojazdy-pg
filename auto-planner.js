@@ -328,14 +328,27 @@
         if(cached?.payload){
           const cachedResult=generate(cached.payload,date);
           window.autoRoutes=cachedResult.routes;window.autoTrainAnchors=cachedResult.trainAnchors;
-          status('Zapisany rozkład POLREGIO / REG · '+date+' (dane offline)','cached');
+          status('Zapisany rozkład regionalny PKP PLK · '+date+' (dane offline)','cached');
+          render();
+        }
+      }catch(e){}
+    }
+    // Saved date-specific matrix is a durable offline source when the API fails.
+    // It already contains all generated routes and the Starogard train list.
+    if(!force&&window.PGMatrix?.getSaved){
+      try{
+        const saved=await window.PGMatrix.getSaved(date);
+        if(seq!==requestSerial)return;
+        if(saved&&Array.isArray(saved.routes)&&Array.isArray(saved.anchors)){
+          window.autoRoutes=saved.routes;window.autoTrainAnchors=saved.anchors;
+          status('Zapisana matryca PKP PLK / SKM / POLREGIO · '+date+' (offline)','cached');
           render();
         }
       }catch(e){}
     }
     const button=document.getElementById('autoRefresh');
     if(button)button.disabled=true;
-    status('Pobieranie planowego rozkładu PKP PLK…','loading');
+    status('Sprawdzanie rozkładu PKP PLK dla '+date+' (POLREGIO + SKM)…','loading');
     try{
       const response=await fetch(API+'/schedules?date='+encodeURIComponent(date)+'&stations=8607,7112,7534',
         {cache:force?'reload':'default'});
@@ -346,7 +359,7 @@
       const result=generate(payload,date);
       window.autoRoutes=result.routes;window.autoTrainAnchors=result.trainAnchors;
       try{localStorage.setItem(cacheKey,JSON.stringify({payload,created:new Date().toISOString()}));}catch(e){}
-      status('PKP PLK · POLREGIO / REG · '+date+': '+result.summary.starogardOutbound+
+      status('PKP PLK · SKM / POLREGIO · '+date+': '+result.summary.starogardOutbound+
         ' odjazdów ze Starogardu, '+result.summary.starogardInbound+
         ' przyjazdów do Starogardu. Pełne podróże: '+result.summary.morning+
         ' do Gdańska i '+result.summary.returns+' w powrocie.','success');
